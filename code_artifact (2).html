@@ -1,0 +1,1202 @@
+<!DOCTYPE html>
+<html lang="ru" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Удивительный мир дельфинов</title>
+    <!-- Подключение VK Bridge -->
+    <script src="https://unpkg.com/@vkontakte/vk-bridge/dist/browser.min.js"></script>
+    <!-- Подключение Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Подключение шрифтов Google Fonts (Nunito и Inter для мягкости и читаемости) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        display: ['Nunito', 'sans-serif'],
+                    },
+                    colors: {
+                        ocean: {
+                            950: '#041C32',
+                            900: '#06283D',
+                            800: '#0A4D68',
+                            700: '#088395',
+                            500: '#05BFDB',
+                            300: '#64DFDF',
+                            100: '#E0F7FA',
+                        },
+                        sand: {
+                            50: '#FDFBF7',
+                            100: '#F7F1E5',
+                            200: '#EFE3CD',
+                        }
+                    },
+                    animation: {
+                        'float': 'float 6s ease-in-out infinite',
+                        'float-slow': 'float 9s ease-in-out infinite',
+                        'pulse-glow': 'pulseGlow 3s infinite',
+                    },
+                    keyframes: {
+                        float: {
+                            '0%, 100%': { transform: 'translateY(0px) rotate(0deg)' },
+                            '50%': { transform: 'translateY(-15px) rotate(2deg)' },
+                        },
+                        pulseGlow: {
+                            '0%, 100%': { boxShadow: '0 0 20px rgba(5, 191, 219, 0.4)' },
+                            '50%': { boxShadow: '0 0 35px rgba(5, 191, 219, 0.8)' },
+                        }
+                    },
+                    colors: {
+                        vk: {
+                            500: '#0077FF',
+                            600: '#0066DD',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Адаптация под безопасные отступы мобильных устройств и верхнюю панель VK Mini App */
+        :root {
+            --safe-top: env(safe-area-inset-top, 0px);
+            --safe-bottom: env(safe-area-inset-bottom, 0px);
+        }
+        body.vk-embedded-mode header {
+            padding-top: var(--safe-top);
+            padding-right: 96px; /* Защита от перекрытия нативной капсулой управления VK Mini App */
+        }
+        body.vk-embedded-mode section:first-of-type {
+            padding-top: calc(7.5rem + var(--safe-top));
+        }
+        body.vk-embedded-mode footer {
+            padding-bottom: calc(3rem + var(--safe-bottom));
+        }
+
+        /* Анимация всплывающих пузырьков на фоне */
+        .bubble {
+            position: absolute;
+            bottom: -50px;
+            background: radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0.1));
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            pointer-events: none;
+            animation: rise var(--duration, 15s) infinite ease-in;
+            opacity: 0;
+        }
+
+        @keyframes rise {
+            0% {
+                bottom: -50px;
+                transform: translateX(0) scale(0.5);
+                opacity: 0;
+            }
+            20% {
+                opacity: 0.6;
+            }
+            50% {
+                transform: translateX(var(--sway, 30px)) scale(0.85);
+            }
+            80% {
+                opacity: 0.4;
+            }
+            100% {
+                bottom: 105%;
+                transform: translateX(calc(var(--sway, 30px) * -1)) scale(1.1);
+                opacity: 0;
+            }
+        }
+
+        /* Кастомный скроллбар */
+        ::-webkit-scrollbar {
+            width: 10px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #041C32;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #088395;
+            border-radius: 5px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #05BFDB;
+        }
+
+        /* Плавное раскрытие деталей карточки */
+        .details-content {
+            display: grid;
+            grid-template-rows: 0fr;
+            transition: grid-template-rows 0.35s ease-out;
+        }
+        .details-content.open {
+            grid-template-rows: 1fr;
+        }
+        .details-inner {
+            overflow: hidden;
+        }
+    </style>
+</head>
+<body class="bg-sand-50 text-ocean-950 font-sans antialiased selection:bg-ocean-500 selection:text-white overflow-x-hidden">
+
+    <!-- Всплывающее уведомление (Toast) вместо alert() -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Навигационная панель -->
+    <header class="fixed top-0 left-0 right-0 z-40 bg-ocean-950/85 backdrop-blur-md border-b border-ocean-700/30 transition-all duration-300">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-20 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <a href="#" class="flex items-center gap-3 group shrink-0">
+                    <div class="w-10 h-10 rounded-2xl bg-gradient-to-tr from-ocean-700 to-ocean-300 flex items-center justify-center shadow-lg group-hover:scale-105 transition-transform">
+                        <span class="text-xl">🐬</span>
+                    </div>
+                    <span class="font-display font-extrabold text-white text-base sm:text-lg tracking-tight hidden xs:inline">Мир дельфинов</span>
+                </a>
+                <!-- Бейдж активности VK Mini App -->
+                <span id="vk-status-badge" class="hidden items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#0077FF]/20 border border-[#0077FF]/50 text-[#75B8FF] text-xs font-display font-bold whitespace-nowrap">
+                    <span class="w-2 h-2 rounded-full bg-[#0077FF] animate-pulse"></span>
+                    <span>VK Mini App активен</span>
+                </span>
+            </div>
+
+            <nav class="hidden lg:flex items-center gap-6 text-sm font-medium text-ocean-100">
+                <a href="#species" class="hover:text-ocean-300 transition-colors">Виды дельфинов</a>
+                <a href="#story-generator" class="hover:text-ocean-300 transition-colors">Мастерская рассказов</a>
+                <a href="#art-studio" class="hover:text-ocean-300 transition-colors flex items-center gap-1">
+                    <span>🎨 Создание картинок</span>
+                </a>
+                <a href="#favorites-section" class="hover:text-ocean-300 transition-colors flex items-center gap-1.5">
+                    <span>Избранное</span>
+                    <span id="nav-fav-count" class="bg-ocean-500 text-ocean-950 text-xs font-bold px-2 py-0.5 rounded-full">0</span>
+                </a>
+            </nav>
+
+            <div class="flex items-center gap-2">
+                <button type="button" id="header-share-vk-btn" title="Поделиться сайтом во ВКонтакте"
+                        class="inline-flex items-center gap-1.5 bg-[#0077FF] hover:bg-[#0066DD] text-white font-display font-bold text-xs sm:text-sm px-3 py-2.5 rounded-xl shadow-md transition-all cursor-pointer">
+                    <svg class="w-4 h-4 fill-current shrink-0" viewBox="0 0 24 24"><path d="M13.162 18.994c.609 0 .858-.406.851-.915-.031-1.917.714-2.949 2.059-1.604 1.488 1.488 1.796 2.519 3.603 2.519h3.2c.808 0 1.126-.26 1.126-.668 0-.863-1.421-2.386-2.625-3.504-1.686-1.565-1.765-1.602-.313-3.486 1.801-2.339 4.157-5.336 2.073-5.336h-3.981c-.772 0-.828.435-1.103 1.083-.995 2.347-2.886 5.387-3.604 4.922-.751-.485-.407-2.406-.35-5.261.015-.754.011-1.271-1.141-1.539-.629-.145-1.241-.205-1.809-.205-2.273 0-3.841.953-2.95 1.119 1.571.293 1.42 3.692 1.054 5.16-.638 2.556-3.036-2.024-4.035-4.305-.241-.548-.315-.974-1.175-.974h-3.255c-.492 0-.787.16-.787.516 0 .602 2.96 6.72 5.786 9.77 2.756 2.975 5.48 2.708 7.376 2.708z"/></svg>
+                    <span class="hidden sm:inline">В ВК</span>
+                </button>
+                <a href="#art-studio" class="hidden md:inline-flex bg-white/10 hover:bg-white/20 border border-white/20 text-white font-display font-bold text-xs sm:text-sm px-3.5 py-2.5 rounded-xl transition-all">
+                    🎨 Картинка
+                </a>
+                <a href="#story-generator" class="bg-gradient-to-r from-ocean-500 to-ocean-300 hover:from-ocean-300 hover:to-ocean-500 text-ocean-950 font-display font-bold text-xs sm:text-sm px-3.5 sm:px-4 py-2.5 rounded-xl shadow-md hover:shadow-lg transition-all transform hover:-translate-y-0.5 whitespace-nowrap">
+                    Создать рассказ ✨
+                </a>
+            </div>
+        </div>
+    </header>
+
+    <!-- ГЕРОЙ-БЛОК (HERO SECTION) -->
+    <section class="relative min-h-screen pt-28 pb-24 sm:pt-36 sm:pb-32 bg-gradient-to-b from-ocean-950 via-ocean-900 to-ocean-800 text-white overflow-hidden flex items-center">
+        <!-- Контейнер для анимированных пузырьков -->
+        <div id="bubbles-bg" class="absolute inset-0 overflow-hidden pointer-events-none"></div>
+
+        <!-- Декоративные световые блики воды -->
+        <div class="absolute top-0 left-1/4 w-96 h-96 bg-ocean-500/15 rounded-full blur-3xl pointer-events-none"></div>
+        <div class="absolute bottom-10 right-1/4 w-80 h-80 bg-ocean-300/15 rounded-full blur-3xl pointer-events-none"></div>
+
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 w-full">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+                
+                <!-- Текстовая часть -->
+                <div class="lg:col-span-7 text-center lg:text-left space-y-6">
+                    <div class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-ocean-800/80 border border-ocean-500/30 text-ocean-300 text-sm font-medium backdrop-blur-sm">
+                        <span>🌊</span>
+                        <span>Погрузитесь в тайны мирового океана</span>
+                    </div>
+                    
+                    <h1 class="font-display font-black text-4xl sm:text-5xl lg:text-6xl leading-tight tracking-tight">
+                        Удивительный мир <span class="text-transparent bg-clip-text bg-gradient-to-r from-ocean-300 via-ocean-500 to-teal-200">дельфинов</span>
+                    </h1>
+                    
+                    <p class="text-base sm:text-lg lg:text-xl text-ocean-100/90 max-w-2xl mx-auto lg:mx-0 leading-relaxed font-normal">
+                    <div class="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-3 sm:gap-4 pt-2">
+                        <a href="#story-generator" class="w-full sm:w-auto px-7 py-4 rounded-2xl bg-gradient-to-r from-ocean-500 to-ocean-300 text-ocean-950 font-display font-extrabold text-base sm:text-lg shadow-xl hover:shadow-ocean-500/40 transition-all transform hover:-translate-y-1 flex items-center justify-center gap-2 animate-pulse-glow">
+                            <span>✨ Сочинить историю</span>
+                        </a>
+                        <a href="#art-studio" class="w-full sm:w-auto px-7 py-4 rounded-2xl bg-ocean-700/80 hover:bg-ocean-700 border border-ocean-400/40 text-white font-display font-extrabold text-base sm:text-lg shadow-lg transition-all transform hover:-translate-y-1 flex items-center justify-center gap-2">
+                            <span>🎨 Нарисовать картинку</span>
+                        </a>
+                        <a href="#species" class="w-full sm:w-auto px-6 py-4 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/20 text-white font-display font-bold text-base sm:text-lg backdrop-blur-sm transition-all flex items-center justify-center gap-2">
+                            <span>15 видов</span>
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                        </a>
+                    </div>
+                </div>
+
+                <!-- Стилизованная векторная иллюстрация дельфина -->
+                <div class="lg:col-span-5 flex justify-center">
+                    <div class="relative w-full max-w-md aspect-square flex items-center justify-center animate-float">
+                        <!-- Внешнее свечение -->
+                        <div class="absolute inset-4 rounded-full bg-gradient-to-tr from-ocean-700/40 to-ocean-300/30 blur-2xl"></div>
+                        
+                        <!-- Красивая авторская SVG-иллюстрация прыгающего дельфина в океане -->
+                        <svg viewBox="0 0 400 400" class="w-full h-full drop-shadow-2xl" xmlns="http://www.w3.org/2000/svg">
+                            <defs>
+                                <linearGradient id="waterCircle" x1="0%" y1="0%" x2="100%" y2="100%">
+                                    <stop offset="0%" stop-color="#088395" />
+                                    <stop offset="50%" stop-color="#0A4D68" />
+                                    <stop offset="100%" stop-color="#041C32" />
+                                </linearGradient>
+                                <linearGradient id="dolphinBody" x1="15%" y1="10%" x2="85%" y2="90%">
+                                    <stop offset="0%" stop-color="#7CE8FF" />
+                                    <stop offset="45%" stop-color="#05BFDB" />
+                                    <stop offset="100%" stop-color="#086972" />
+                                </linearGradient>
+                                <linearGradient id="dolphinBelly" x1="0%" y1="0%" x2="100%" y2="100%">
+                                    <stop offset="0%" stop-color="#FFFFFF" />
+                                    <stop offset="100%" stop-color="#BCECE0" />
+                                </linearGradient>
+                                <linearGradient id="sunGlow" x1="50%" y1="0%" x2="50%" y2="100%">
+                                    <stop offset="0%" stop-color="#FDFBF7" stop-opacity="0.9"/>
+                                    <stop offset="100%" stop-color="#64DFDF" stop-opacity="0"/>
+                                </linearGradient>
+                            </defs>
+
+                            <!-- Океанский медальон -->
+                            <circle cx="200" cy="200" r="175" fill="url(#waterCircle)" stroke="#64DFDF" stroke-width="3" stroke-opacity="0.4"/>
+                            
+                            <!-- Солнечный диск на фоне -->
+                            <circle cx="255" cy="120" r="55" fill="url(#sunGlow)" />
+
+                            <!-- Декоративные пузырьки внутри иллюстрации -->
+                            <circle cx="95" cy="145" r="8" fill="#E0F7FA" fill-opacity="0.5"/>
+                            <circle cx="80" cy="175" r="5" fill="#E0F7FA" fill-opacity="0.4"/>
+                            <circle cx="315" cy="185" r="10" fill="#E0F7FA" fill-opacity="0.45"/>
+                            <circle cx="295" cy="220" r="6" fill="#E0F7FA" fill-opacity="0.35"/>
+
+                            <!-- Волна на заднем плане -->
+                            <path d="M 35 255 Q 115 215, 200 255 T 365 255 A 175 175 0 0 1 35 255 Z" fill="#05BFDB" fill-opacity="0.35"/>
+
+                            <!-- Тень/блик под дельфином -->
+                            <ellipse cx="200" cy="285" rx="85" ry="12" fill="#041C32" fill-opacity="0.45"/>
+
+                            <!-- Главный дельфин в грациозном прыжке -->
+                            <g transform="translate(10, -10)">
+                                <!-- Спинной плавник -->
+                                <path d="M 185 125 C 195 92, 222 86, 228 92 C 220 105, 215 118, 218 132 Z" fill="#087E8B"/>
+                                
+                                <!-- Дальний грудной плавник -->
+                                <path d="M 145 185 C 135 212, 148 228, 162 225 C 160 210, 162 198, 168 190 Z" fill="#065A60"/>
+
+                                <!-- Основное тело дельфина -->
+                                <path d="M 76 184 
+                                         C 88 176, 102 174, 114 166 
+                                         C 145 125, 210 112, 265 148 
+                                         C 302 172, 322 212, 332 248 
+                                         C 348 242, 368 248, 376 262 
+                                         C 356 266, 342 264, 330 258 
+                                         C 332 274, 324 292, 310 302 
+                                         C 306 286, 310 270, 318 256 
+                                         C 295 224, 265 196, 224 188 
+                                         C 182 180, 142 192, 108 196 
+                                         C 90 198, 72 194, 76 184 Z" 
+                                      fill="url(#dolphinBody)"/>
+
+                                <!-- Светлое брюшко -->
+                                <path d="M 84 189 
+                                         C 105 194, 145 186, 185 183 
+                                         C 230 180, 272 204, 308 245 
+                                         C 278 214, 236 194, 190 194 
+                                         C 148 194, 112 202, 84 189 Z" 
+                                      fill="url(#dolphinBelly)" opacity="0.9"/>
+
+                                <!-- Ближний грудной плавник -->
+                                <path d="M 168 186 C 162 218, 182 242, 202 238 C 194 218, 192 200, 195 186 Z" fill="#05BFDB" stroke="#088395" stroke-width="1.5"/>
+
+                                <!-- Улыбка и глаз -->
+                                <path d="M 82 186 Q 102 191 118 183" fill="none" stroke="#041C32" stroke-width="2.2" stroke-linecap="round"/>
+                                <circle cx="122" cy="172" r="4.5" fill="#041C32"/>
+                                <circle cx="123.5" cy="170.5" r="1.5" fill="#FFFFFF"/>
+                            </g>
+
+                            <!-- Передние волны и брызги -->
+                            <path d="M 48 278 Q 125 245, 205 278 T 352 278 A 175 175 0 0 1 48 278 Z" fill="#E0F7FA" fill-opacity="0.85"/>
+                            <!-- Капли брызг -->
+                            <circle cx="135" cy="242" r="4" fill="#FFFFFF"/>
+                            <circle cx="150" cy="232" r="3" fill="#FFFFFF"/>
+                            <circle cx="255" cy="240" r="4.5" fill="#FFFFFF"/>
+                            <circle cx="272" cy="248" r="2.5" fill="#FFFFFF"/>
+                        </svg>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- SVG-разделитель волны внизу Hero-блока -->
+        <div class="absolute bottom-0 left-0 right-0 w-full overflow-hidden leading-none pointer-events-none">
+            <svg class="relative block w-full h-16 sm:h-24" viewBox="0 0 1200 120" preserveAspectRatio="none">
+                <path d="M0,0V46.29c47.79,22.2,103.59,32.17,158,28,70.36-5.37,136.33-33.31,206.8-37.5C438.64,32.43,512.34,53.67,583,72.05c69.27,18,138.3,24.88,209.4,13.08,36.15-6,69.85-17.84,104.45-29.34C989.49,25,1113-14.29,1200,52.47V0Z" opacity=".25" fill="#FDFBF7"></path>
+                <path d="M0,0V15.81C13,36.92,27.64,56.86,47.69,72.05,99.41,111.27,165,111,224.58,91.58c31.15-10.15,60.09-26.07,89.67-39.8,40.92-19,84.73-46,130.83-49.67,36.26-2.85,70.9,9.42,98.6,31.56,31.77,25.39,62.32,62,103.63,73,40.44,10.79,81.35-6.69,119.13-24.28s75.16-39,116.92-43.05c59.73-5.85,113.28,22.88,168.9,38.84,30.2,8.66,59,6.17,87.09-7.5,22.43-10.89,48-26.93,60.65-49.24V0Z" opacity=".5" fill="#FDFBF7"></path>
+                <path d="M0,0V5.63C149.93,59,314.09,71.32,475.83,42.57c43-7.64,84.23-20.12,127.61-26.46,59-8.63,112.48,12.24,165.56,35.4C827.93,77.22,886,95.24,951.2,90c86.53-7,172.46-45.71,248.8-84.81V0Z" fill="#FDFBF7"></path>
+            </svg>
+        </div>
+    </section>
+
+    <!-- РАЗДЕЛ: ВИДЫ ДЕЛЬФИНОВ И ИНТЕРЕСНЫЕ ФАКТЫ -->
+    <section id="species" class="py-20 sm:py-28 bg-sand-50 relative">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="text-center max-w-3xl mx-auto mb-12 space-y-4">
+                <span class="inline-block px-4 py-1.5 rounded-full bg-ocean-100 text-ocean-800 font-display font-bold text-sm tracking-wide uppercase">
+                    Полная энциклопедия океана и рек
+                </span>
+                <h2 class="font-display font-extrabold text-3xl sm:text-4xl lg:text-5xl text-ocean-950">
+                    Все основные и редкие виды дельфинов
+                </h2>
+                <p class="text-ocean-800/80 text-base sm:text-lg">
+                    От стремительных обитателей открытых морей до редчайших розовых речных дельфинов. Используйте фильтры и поиск, а затем нажмите «Подробнее» на любой карточке!
+                </p>
+            </div>
+
+            <!-- Панель фильтров и поиска по видам -->
+            <div class="bg-white rounded-3xl p-4 sm:p-6 shadow-md border border-sand-200 mb-10 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4">
+                <!-- Кнопки фильтрации по среде обитания -->
+                <div id="species-filters" class="flex flex-wrap items-center gap-2">
+                    <button type="button" data-filter="all" class="species-filter-btn active px-4 py-2.5 rounded-xl font-display font-bold text-sm transition-all bg-ocean-800 text-white shadow-sm cursor-pointer">
+                        🌊 Все виды (15)
+                    </button>
+                    <button type="button" data-filter="oceanic" class="species-filter-btn px-4 py-2.5 rounded-xl font-display font-bold text-sm transition-all bg-sand-100 text-ocean-900 hover:bg-ocean-100 cursor-pointer">
+                        🌐 Океанические
+                    </button>
+                    <button type="button" data-filter="coastal" class="species-filter-btn px-4 py-2.5 rounded-xl font-display font-bold text-sm transition-all bg-sand-100 text-ocean-900 hover:bg-ocean-100 cursor-pointer">
+                        🏖️ Прибрежные
+                    </button>
+                    <button type="button" data-filter="river" class="species-filter-btn px-4 py-2.5 rounded-xl font-display font-bold text-sm transition-all bg-sand-100 text-ocean-900 hover:bg-ocean-100 cursor-pointer">
+                        🏞️ Речные
+                    </button>
+                </div>
+
+                <!-- Поле поиска по названию -->
+                <div class="relative flex-1 max-w-full lg:max-w-xs">
+                    <input type="text" id="species-search-input" placeholder="Поиск по названию или латыни..." 
+                           class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-sand-50 border border-sand-200 focus:border-ocean-500 focus:bg-white text-ocean-950 placeholder-ocean-800/50 text-sm focus:outline-none focus:ring-2 focus:ring-ocean-500/20 transition-all">
+                    <svg class="w-4 h-4 text-ocean-700 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                    </svg>
+                </div>
+            </div>
+
+            <!-- Сетка карточек видов дельфинов -->
+            <div id="species-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
+                <!-- Карточки рендерятся через JS -->
+            </div>
+
+            <!-- Сообщение, если по поиску ничего не найдено -->
+            <div id="species-empty-search" class="hidden text-center py-14 px-6 bg-white rounded-3xl border border-sand-200">
+                <div class="text-4xl mb-3">🔍</div>
+                <h3 class="font-display font-bold text-xl text-ocean-950 mb-1">Вид не найден</h3>
+                <p class="text-ocean-800/75 text-sm mb-4">Попробуйте изменить запрос или сбросить фильтр среды обитания.</p>
+                <button type="button" id="reset-species-filter-btn" class="px-5 py-2.5 rounded-xl bg-ocean-800 text-white font-display font-bold text-sm hover:bg-ocean-700 transition-colors cursor-pointer">
+                    Показать все 15 видов
+                </button>
+            </div>
+
+            <!-- Блок быстрых удивительных фактов -->
+            <div class="mt-20 bg-gradient-to-r from-ocean-900 to-ocean-800 rounded-3xl p-8 sm:p-12 text-white shadow-2xl relative overflow-hidden">
+                <div class="absolute -right-16 -top-16 w-64 h-64 bg-ocean-500/20 rounded-full blur-2xl pointer-events-none"></div>
+                <div class="relative z-10">
+                    <h3 class="font-display font-extrabold text-2xl sm:text-3xl mb-8 flex items-center gap-3">
+                        <span class="text-3xl">💡</span>
+                        <span>Знаете ли вы, что...</span>
+                    </h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                        <div class="bg-white/10 backdrop-blur-sm border border-white/15 rounded-2xl p-6 hover:bg-white/15 transition-colors">
+                            <div class="text-2xl mb-3">🧠</div>
+                            <h4 class="font-display font-bold text-lg text-ocean-300 mb-2">Сон с одним открытым глазом</h4>
+                            <p class="text-sm text-ocean-100 leading-relaxed">
+                                Во время сна у дельфинов отдыхает только одно полушарие мозга, а второе следит за дыханием и безопасностью. Через пару часов полушария меняются!
+                            </p>
+                        </div>
+                        <div class="bg-white/10 backdrop-blur-sm border border-white/15 rounded-2xl p-6 hover:bg-white/15 transition-colors">
+                            <div class="text-2xl mb-3">🎵</div>
+                            <h4 class="font-display font-bold text-lg text-ocean-300 mb-2">У каждого есть свое имя</h4>
+                            <p class="text-sm text-ocean-100 leading-relaxed">
+                                Каждый дельфин в первые месяцы жизни придумывает уникальный «свист-подпись», на который он откликается всю жизнь, словно на имя.
+                            </p>
+                        </div>
+                        <div class="bg-white/10 backdrop-blur-sm border border-white/15 rounded-2xl p-6 hover:bg-white/15 transition-colors sm:col-span-2 lg:col-span-1">
+                            <div class="text-2xl mb-3">📡</div>
+                            <h4 class="font-display font-bold text-lg text-ocean-300 mb-2">Природный сонар</h4>
+                            <p class="text-sm text-ocean-100 leading-relaxed">
+                                С помощью эхолокации дельфины могут «видеть» звуком даже в полной темноте, определяя размер, форму и даже плотность предметов под водой.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- SVG-разделитель волны перед генератором рассказов -->
+    <div class="w-full overflow-hidden leading-none bg-sand-50">
+        <svg class="relative block w-full h-16 sm:h-24" viewBox="0 0 1200 120" preserveAspectRatio="none">
+            <path d="M321.39,56.44c58-10.79,114.16-30.13,172-41.86,82.39-16.72,168.19-17.73,250.45-.39C823.78,31,906.67,72,985.66,92.83c70.05,18.48,146.53,26.09,214.34,3V120H0V27.35A600.21,600.21,0,0,0,321.39,56.44Z" fill="#06283D"></path>
+        </svg>
+    </div>
+
+    <!-- РАЗДЕЛ: ИНТЕРАКТИВНЫЙ ГЕНЕРАТОР РАССКАЗОВ О ДЕЛЬФИНАХ -->
+    <section id="story-generator" class="py-20 sm:py-28 bg-gradient-to-b from-ocean-900 via-ocean-950 to-ocean-900 text-white relative overflow-hidden">
+        <!-- Мягкие фоновые круги -->
+        <div class="absolute top-1/4 -left-20 w-96 h-96 bg-ocean-700/20 rounded-full blur-3xl pointer-events-none"></div>
+        <div class="absolute bottom-1/4 -right-20 w-96 h-96 bg-ocean-500/20 rounded-full blur-3xl pointer-events-none"></div>
+
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+            <div class="text-center max-w-3xl mx-auto mb-12 space-y-4">
+                <span class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-ocean-800 border border-ocean-500/40 text-ocean-300 font-display font-bold text-sm">
+                    <span>📖</span>
+                    <span>Мастерская океанских историй</span>
+                </span>
+                <h2 class="font-display font-extrabold text-3xl sm:text-4xl lg:text-5xl">
+                    Создайте свой рассказ о дельфине
+                </h2>
+                <p class="text-ocean-100/85 text-base sm:text-lg">
+                    Выберите тему путешествия и настроение истории, а затем нажмите на волшебную кнопку — и мы сочиним для вас неповторимый рассказ!
+                </p>
+            </div>
+
+            <!-- Панель управления генератором -->
+            <div class="bg-ocean-800/60 backdrop-blur-xl border border-ocean-500/30 rounded-3xl p-6 sm:p-10 shadow-2xl space-y-8">
+                
+                <!-- Шаг 1: Выбор вида дельфина -->
+                <div>
+                    <label for="story-species-select" class="block font-display font-bold text-lg text-ocean-300 mb-3 flex items-center gap-2">
+                        <span class="w-7 h-7 rounded-full bg-ocean-500 text-ocean-950 text-sm flex items-center justify-center font-black">1</span>
+                        <span>Выберите вид дельфина — главного героя:</span>
+                    </label>
+                    <select id="story-species-select" class="w-full bg-ocean-950/90 border border-ocean-500/50 focus:border-ocean-300 rounded-2xl px-5 py-3.5 text-white font-display font-bold text-base focus:outline-none focus:ring-2 focus:ring-ocean-500/40 transition-all cursor-pointer">
+                        <!-- Заполняется из списка 15 видов -->
+                    </select>
+                </div>
+
+                <!-- Шаг 2: Выбор темы -->
+                <div>
+                    <label class="block font-display font-bold text-lg text-ocean-300 mb-4 flex items-center gap-2">
+                        <span class="w-7 h-7 rounded-full bg-ocean-500 text-ocean-950 text-sm flex items-center justify-center font-black">2</span>
+                        <span>Выберите сюжет приключения:</span>
+                    </label>
+                    <div id="theme-buttons" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                        <button type="button" data-theme="Приключение в коралловом рифе" class="theme-btn active text-left p-4 rounded-2xl border-2 transition-all flex items-center gap-3 bg-ocean-700/80 border-ocean-300 text-white shadow-lg cursor-pointer">
+                            <span class="text-2xl">🪸</span>
+                            <div>
+                                <div class="font-display font-bold text-sm sm:text-base">Приключение в коралловом рифе</div>
+                                <div class="text-xs text-ocean-100/80">Яркие краски и тайные гроты</div>
+                            </div>
+                        </button>
+                        <button type="button" data-theme="Спасение в открытом океане" class="theme-btn text-left p-4 rounded-2xl border-2 transition-all flex items-center gap-3 bg-ocean-900/60 border-ocean-700/50 text-ocean-100 hover:border-ocean-500 cursor-pointer">
+                            <span class="text-2xl">🌊</span>
+                            <div>
+                                <div class="font-display font-bold text-sm sm:text-base">Спасение в открытом океане</div>
+                                <div class="text-xs text-ocean-100/70">Взаимовыручка и отвага</div>
+                            </div>
+                        </button>
+                        <button type="button" data-theme="Тайна затонувшего корабля" class="theme-btn text-left p-4 rounded-2xl border-2 transition-all flex items-center gap-3 bg-ocean-900/60 border-ocean-700/50 text-ocean-100 hover:border-ocean-500 cursor-pointer">
+                            <span class="text-2xl">⚓</span>
+                            <div>
+                                <div class="font-display font-bold text-sm sm:text-base">Тайна затонувшего корабля</div>
+                                <div class="text-xs text-ocean-100/70">Древние загадки морского дна</div>
+                            </div>
+                        </button>
+                        <button type="button" data-theme="Весёлые игры с морскими черепахами" class="theme-btn text-left p-4 rounded-2xl border-2 transition-all flex items-center gap-3 bg-ocean-900/60 border-ocean-700/50 text-ocean-100 hover:border-ocean-500 cursor-pointer">
+                            <span class="text-2xl">🐢</span>
+                            <div>
+                                <div class="font-display font-bold text-sm sm:text-base">Весёлые игры с морскими черепахами</div>
+                                <div class="text-xs text-ocean-100/70">Гонки на течениях и дружба</div>
+                            </div>
+                        </button>
+                        <button type="button" data-theme="Путешествие по реке Амазонке" class="theme-btn text-left p-4 rounded-2xl border-2 transition-all flex items-center gap-3 bg-ocean-900/60 border-ocean-700/50 text-ocean-100 hover:border-ocean-500 cursor-pointer">
+                            <span class="text-2xl">🌿</span>
+                            <div>
+                                <div class="font-display font-bold text-sm sm:text-base">Путешествие по реке Амазонке</div>
+                                <div class="text-xs text-ocean-100/70">Затопленные леса и лианы</div>
+                            </div>
+                        </button>
+                        <button type="button" data-theme="Северное сияние и ледяные просторы" class="theme-btn text-left p-4 rounded-2xl border-2 transition-all flex items-center gap-3 bg-ocean-900/60 border-ocean-700/50 text-ocean-100 hover:border-ocean-500 cursor-pointer">
+                            <span class="text-2xl">🌌</span>
+                            <div>
+                                <div class="font-display font-bold text-sm sm:text-base">Северное сияние и ледяные просторы</div>
+                                <div class="text-xs text-ocean-100/70">Айсберги и изумрудное небо</div>
+                            </div>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Шаг 3: Выбор настроения / жанра -->
+                <div>
+                    <label class="block font-display font-bold text-lg text-ocean-300 mb-4 flex items-center gap-2">
+                        <span class="w-7 h-7 rounded-full bg-ocean-500 text-ocean-950 text-sm flex items-center justify-center font-black">3</span>
+                        <span>Выберите настроение и стиль:</span>
+                    </label>
+                    <div id="mood-buttons" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <button type="button" data-mood="Добрая сказка" class="mood-btn active p-3.5 rounded-2xl border-2 transition-all font-display font-bold text-sm sm:text-base flex items-center justify-center gap-2 bg-ocean-700/80 border-ocean-300 text-white shadow-md cursor-pointer">
+                            <span>✨ Добрая сказка</span>
+                        </button>
+                        <button type="button" data-mood="Научно-популярная история" class="mood-btn p-3.5 rounded-2xl border-2 transition-all font-display font-bold text-sm sm:text-base flex items-center justify-center gap-2 bg-ocean-900/60 border-ocean-700/50 text-ocean-100 hover:border-ocean-500 cursor-pointer">
+                            <span>🔬 Научно-популярная история</span>
+                        </button>
+                        <button type="button" data-mood="Захватывающее приключение" class="mood-btn p-3.5 rounded-2xl border-2 transition-all font-display font-bold text-sm sm:text-base flex items-center justify-center gap-2 bg-ocean-900/60 border-ocean-700/50 text-ocean-100 hover:border-ocean-500 cursor-pointer">
+                            <span>🧭 Захватывающее приключение</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Шаг 4: Имя главного героя -->
+                <div>
+                    <label for="dolphin-name-input" class="block font-display font-bold text-lg text-ocean-300 mb-3 flex items-center gap-2">
+                        <span class="w-7 h-7 rounded-full bg-ocean-500 text-ocean-950 text-sm flex items-center justify-center font-black">4</span>
+                        <span>Имя героя или читателя <span class="text-ocean-200/60 font-normal text-sm">(необязательно)</span>:</span>
+                    </label>
+                    <div class="flex flex-col sm:flex-row gap-3">
+                        <input type="text" id="dolphin-name-input" placeholder="Например: Лазурик, Аква, Снежок или Дельфи..." maxlength="30"
+                               class="flex-1 bg-ocean-950/80 border border-ocean-500/40 focus:border-ocean-300 rounded-2xl px-5 py-3.5 text-white placeholder-ocean-200/40 focus:outline-none focus:ring-2 focus:ring-ocean-500/40 transition-all">
+                        <button type="button" id="random-name-btn" class="px-5 py-3.5 rounded-2xl bg-ocean-700/70 hover:bg-ocean-700 border border-ocean-500/40 text-ocean-100 font-display font-bold text-sm transition-colors flex items-center justify-center gap-2 cursor-pointer">
+                            <span>🎲</span>
+                            <span>Случайное имя</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Главная кнопка генерации -->
+                <div class="pt-2">
+                    <button type="button" id="generate-story-btn" class="w-full py-4 sm:py-5 px-8 rounded-2xl bg-gradient-to-r from-ocean-500 via-ocean-300 to-teal-200 hover:from-ocean-300 hover:to-ocean-500 text-ocean-950 font-display font-black text-lg sm:text-xl shadow-xl hover:shadow-ocean-500/40 transition-all transform hover:-translate-y-0.5 flex items-center justify-center gap-3 cursor-pointer">
+                        <span class="text-2xl">✨</span>
+                        <span>Создать рассказ о дельфине</span>
+                    </button>
+                </div>
+
+                <!-- Область отображения сгенерированного рассказа -->
+                <div id="story-result-wrapper" class="hidden pt-4">
+                    <!-- Индикатор загрузки -->
+                    <div id="story-loading" class="hidden py-12 text-center space-y-4">
+                        <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-ocean-700/50 animate-bounce">
+                            <span class="text-4xl">🐬</span>
+                        </div>
+                        <p class="font-display font-bold text-xl text-ocean-300 animate-pulse">
+                            Дельфины шепчут нам новую историю...
+                        </p>
+                        <p class="text-sm text-ocean-200/70">Подбираем самые теплые слова и морские краски</p>
+                    </div>
+
+                    <!-- Карточка готового рассказа -->
+                    <div id="story-card" class="bg-sand-50 text-ocean-950 rounded-3xl p-6 sm:p-10 shadow-2xl border-2 border-ocean-300/50 space-y-6 transition-all">
+                        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-sand-200 pb-4">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span id="story-badge-species" class="px-3 py-1 rounded-full bg-teal-100 text-teal-900 text-xs font-bold">Вид</span>
+                                <span id="story-badge-theme" class="px-3 py-1 rounded-full bg-ocean-100 text-ocean-800 text-xs font-bold">Тема</span>
+                                <span id="story-badge-mood" class="px-3 py-1 rounded-full bg-sand-200 text-ocean-900 text-xs font-bold">Жанр</span>
+                            </div>
+                            <span id="story-source-badge" class="text-xs text-ocean-700 font-medium">✨ Создано специально для вас</span>
+                        </div>
+
+                        <h3 id="story-title" class="font-display font-black text-2xl sm:text-3xl text-ocean-950 leading-snug">
+                            Заголовок рассказа
+                        </h3>
+
+                        <div id="story-content" class="space-y-4 text-ocean-900 text-base sm:text-lg leading-relaxed">
+                            <!-- Текст рассказа -->
+                        </div>
+
+                        <!-- Панель действий с рассказом -->
+                        <div class="pt-6 border-t border-sand-200 flex flex-wrap items-center justify-between gap-3">
+                            <div class="flex flex-wrap items-center gap-2 sm:gap-2.5">
+                                <!-- Кнопка озвучивания (Web Speech API) -->
+                                <button type="button" id="speak-story-btn" class="px-4 py-2.5 rounded-xl bg-ocean-100 hover:bg-ocean-200 text-ocean-900 font-display font-bold text-sm transition-colors flex items-center gap-2 cursor-pointer">
+                                    <span id="speak-icon">🔊</span>
+                                    <span id="speak-text">Озвучить вслух</span>
+                                </button>
+
+                                <!-- Кнопка копирования -->
+                                <button type="button" id="copy-story-btn" class="px-4 py-2.5 rounded-xl bg-sand-200 hover:bg-sand-100 text-ocean-900 font-display font-bold text-sm transition-colors flex items-center gap-2 cursor-pointer">
+                                    <span>📋</span>
+                                    <span>Скопировать</span>
+                                </button>
+
+                                <!-- Кнопка: Нарисовать иллюстрацию к этому рассказу -->
+                                <button type="button" id="illustrate-story-btn" class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-teal-500 to-ocean-500 hover:from-teal-400 hover:to-ocean-400 text-ocean-950 font-display font-extrabold text-sm shadow-sm transition-all flex items-center gap-2 cursor-pointer">
+                                    <span>🎨</span>
+                                    <span>Нарисовать иллюстрацию</span>
+                                </button>
+
+                                <!-- Фирменная кнопка Поделиться в ВК -->
+                                <button type="button" id="share-story-vk-btn" class="px-4 py-2.5 rounded-xl bg-[#0077FF] hover:bg-[#0066DD] text-white font-display font-bold text-sm shadow-sm transition-all flex items-center gap-2 cursor-pointer">
+                                    <svg class="w-4 h-4 fill-current shrink-0" viewBox="0 0 24 24"><path d="M13.162 18.994c.609 0 .858-.406.851-.915-.031-1.917.714-2.949 2.059-1.604 1.488 1.488 1.796 2.519 3.603 2.519h3.2c.808 0 1.126-.26 1.126-.668 0-.863-1.421-2.386-2.625-3.504-1.686-1.565-1.765-1.602-.313-3.486 1.801-2.339 4.157-5.336 2.073-5.336h-3.981c-.772 0-.828.435-1.103 1.083-.995 2.347-2.886 5.387-3.604 4.922-.751-.485-.407-2.406-.35-5.261.015-.754.011-1.271-1.141-1.539-.629-.145-1.241-.205-1.809-.205-2.273 0-3.841.953-2.95 1.119 1.571.293 1.42 3.692 1.054 5.16-.638 2.556-3.036-2.024-4.035-4.305-.241-.548-.315-.974-1.175-.974h-3.255c-.492 0-.787.16-.787.516 0 .602 2.96 6.72 5.786 9.77 2.756 2.975 5.48 2.708 7.376 2.708z"/></svg>
+                                    <span>Поделиться в ВК</span>
+                                </button>
+                            </div>
+
+                            <!-- Кнопка добавления в избранное -->
+                            <button type="button" id="save-favorite-btn" class="px-5 py-2.5 rounded-xl bg-ocean-800 hover:bg-ocean-700 text-white font-display font-bold text-sm shadow-md transition-all flex items-center gap-2 cursor-pointer">
+                                <span id="fav-heart">🤍</span>
+                                <span id="fav-btn-text">В избранное</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- SVG-разделитель волны перед Арт-студией -->
+    <div class="w-full overflow-hidden leading-none bg-ocean-900">
+        <svg class="relative block w-full h-16 sm:h-24" viewBox="0 0 1200 120" preserveAspectRatio="none">
+            <path d="M985.66,92.83C906.67,72,823.78,31,743.84,14.19c-82.26-17.34-168.06-16.33-250.45.39-57.84,11.73-114,31.07-172,41.86A600.21,600.21,0,0,1,0,27.35V120H1200V95.8C1132.19,118.92,1055.71,111.31,985.66,92.83Z" fill="#FDFBF7"></path>
+        </svg>
+    </div>
+
+    <!-- НОВЫЙ РАЗДЕЛ: АРТ-СТУДИЯ ДЕЛЬФИНОВ (СОЗДАНИЕ КАРТИНОК) -->
+    <section id="art-studio" class="py-20 sm:py-28 bg-sand-50 relative overflow-hidden">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+            <div class="text-center max-w-3xl mx-auto mb-12 space-y-4">
+                <span class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-ocean-100 text-ocean-800 font-display font-bold text-sm">
+                    <span>🎨</span>
+                    <span>Арт-студия дельфинов</span>
+                </span>
+                <h2 class="font-display font-extrabold text-3xl sm:text-4xl lg:text-5xl text-ocean-950">
+                    Создание картинок с дельфинами
+                </h2>
+                <p class="text-ocean-800/80 text-base sm:text-lg">
+                    Выберите волшебный сюжет и художественный стиль или опишите свою мечту — искусственный интеллект нарисует уникальную картину, которую можно скачать в PNG!
+                </p>
+            </div>
+
+            <div class="bg-white rounded-3xl p-6 sm:p-10 shadow-xl border border-sand-200 space-y-8">
+                
+                <!-- Пресеты сцен -->
+                <div>
+                    <label class="block font-display font-bold text-lg text-ocean-950 mb-4 flex items-center gap-2">
+                        <span class="w-7 h-7 rounded-full bg-ocean-800 text-white text-sm flex items-center justify-center font-black">1</span>
+                        <span>Выберите готовую сцену:</span>
+                    </label>
+                    <div id="art-preset-buttons" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                        <button type="button" data-scene="Прыжок на закате над океаном" data-species="bottlenose" class="art-preset-btn active text-left p-4 rounded-2xl border-2 transition-all flex items-center gap-3 bg-ocean-100/80 border-ocean-700 text-ocean-950 shadow-sm cursor-pointer">
+                            <span class="text-2xl">🌅</span>
+                            <span class="font-display font-bold text-sm sm:text-base">Прыжок на закате над океаном</span>
+                        </button>
+                        <button type="button" data-scene="Стая в биолюминесцентных волнах ночью" data-species="common" class="art-preset-btn text-left p-4 rounded-2xl border-2 transition-all flex items-center gap-3 bg-sand-50 border-sand-200 text-ocean-900 hover:border-ocean-500 cursor-pointer">
+                            <span class="text-2xl">✨</span>
+                            <span class="font-display font-bold text-sm sm:text-base">Стая в биолюминесцентных волнах ночью</span>
+                        </button>
+                        <button type="button" data-scene="Розовый речной дельфин в джунглях Амазонки" data-species="amazon" class="art-preset-btn text-left p-4 rounded-2xl border-2 transition-all flex items-center gap-3 bg-sand-50 border-sand-200 text-ocean-900 hover:border-ocean-500 cursor-pointer">
+                            <span class="text-2xl">🌸</span>
+                            <span class="font-display font-bold text-sm sm:text-base">Розовый речной дельфин в джунглях Амазонки</span>
+                        </button>
+                        <button type="button" data-scene="Подводный танец среди коралловых рифов" data-species="spinner" class="art-preset-btn text-left p-4 rounded-2xl border-2 transition-all flex items-center gap-3 bg-sand-50 border-sand-200 text-ocean-900 hover:border-ocean-500 cursor-pointer">
+                            <span class="text-2xl">🪸</span>
+                            <span class="font-display font-bold text-sm sm:text-base">Подводный танец среди коралловых рифов</span>
+                        </button>
+                        <button type="button" data-scene="Косатки среди северных льдов и сияния" data-species="orca" class="art-preset-btn text-left p-4 rounded-2xl border-2 transition-all flex items-center gap-3 bg-sand-50 border-sand-200 text-ocean-900 hover:border-ocean-500 cursor-pointer">
+                            <span class="text-2xl">🌌</span>
+                            <span class="font-display font-bold text-sm sm:text-base">Косатки среди северных льдов и сияния</span>
+                        </button>
+                        <button type="button" data-scene="Дружба дельфина и морской черепахи" data-species="bottlenose" class="art-preset-btn text-left p-4 rounded-2xl border-2 transition-all flex items-center gap-3 bg-sand-50 border-sand-200 text-ocean-900 hover:border-ocean-500 cursor-pointer">
+                            <span class="text-2xl">🐢</span>
+                            <span class="font-display font-bold text-sm sm:text-base">Дружба дельфина и морской черепахи</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Художественный стиль -->
+                <div>
+                    <label class="block font-display font-bold text-lg text-ocean-950 mb-4 flex items-center gap-2">
+                        <span class="w-7 h-7 rounded-full bg-ocean-800 text-white text-sm flex items-center justify-center font-black">2</span>
+                        <span>Выберите художественный стиль:</span>
+                    </label>
+                    <div id="art-style-buttons" class="flex flex-wrap gap-2.5">
+                        <button type="button" data-style="Акварельная иллюстрация" class="art-style-btn active px-4 py-3 rounded-2xl border-2 transition-all font-display font-bold text-sm bg-ocean-800 border-ocean-800 text-white shadow-sm cursor-pointer">
+                            🖌️ Акварельная иллюстрация
+                        </button>
+                        <button type="button" data-style="Фотореализм National Geographic" class="art-style-btn px-4 py-3 rounded-2xl border-2 transition-all font-display font-bold text-sm bg-sand-50 border-sand-200 text-ocean-900 hover:border-ocean-500 cursor-pointer">
+                            📸 Фотореализм National Geographic
+                        </button>
+                        <button type="button" data-style="Сказочный мультфильм" class="art-style-btn px-4 py-3 rounded-2xl border-2 transition-all font-display font-bold text-sm bg-sand-50 border-sand-200 text-ocean-900 hover:border-ocean-500 cursor-pointer">
+                            🎬 Сказочный мультфильм
+                        </button>
+                        <button type="button" data-style="Цифровой фэнтези-арт" class="art-style-btn px-4 py-3 rounded-2xl border-2 transition-all font-display font-bold text-sm bg-sand-50 border-sand-200 text-ocean-900 hover:border-ocean-500 cursor-pointer">
+                            ✨ Цифровой фэнтези-арт
+                        </button>
+                        <button type="button" data-style="Масляная живопись" class="art-style-btn px-4 py-3 rounded-2xl border-2 transition-all font-display font-bold text-sm bg-sand-50 border-sand-200 text-ocean-900 hover:border-ocean-500 cursor-pointer">
+                            🖼️ Масляная живопись
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Поле для собственного описания сцены -->
+                <div>
+                    <label for="art-custom-prompt" class="block font-display font-bold text-base text-ocean-950 mb-2">
+                        Описание сцены <span class="text-ocean-700 font-normal text-sm">(можете дополнить или вписать свой сюжет)</span>:
+                    </label>
+                    <input type="text" id="art-custom-prompt" value="Прыжок на закате над океаном" placeholder="Например: Два дельфина играют с радугой над бирюзовой лагуной..."
+                           class="w-full bg-sand-50 border border-sand-200 focus:border-ocean-600 focus:bg-white rounded-2xl px-5 py-3.5 text-ocean-950 placeholder-ocean-800/50 focus:outline-none focus:ring-2 focus:ring-ocean-500/30 transition-all">
+                </div>
+
+                <!-- Кнопка запуска генерации картинки -->
+                <div>
+                    <button type="button" id="generate-art-btn" class="w-full py-4 sm:py-5 px-8 rounded-2xl bg-gradient-to-r from-ocean-800 via-ocean-700 to-ocean-500 hover:from-ocean-700 hover:to-ocean-400 text-white font-display font-black text-lg sm:text-xl shadow-xl hover:shadow-ocean-500/30 transition-all transform hover:-translate-y-0.5 flex items-center justify-center gap-3 cursor-pointer">
+                        <span class="text-2xl">🎨</span>
+                        <span>Сгенерировать картинку</span>
+                    </button>
+                </div>
+
+                <!-- Область результата генерации картинки -->
+                <div id="art-result-wrapper" class="hidden pt-6 border-t border-sand-200">
+                    <!-- Индикатор загрузки -->
+                    <div id="art-loading" class="hidden py-14 text-center space-y-4">
+                        <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-ocean-100 animate-spin">
+                            <span class="text-3xl">🌊</span>
+                        </div>
+                        <p class="font-display font-bold text-xl text-ocean-950 animate-pulse">
+                            Рисуем морской шедевр...
+                        </p>
+                        <p class="text-sm text-ocean-700">Смешиваем аквамарин, солнечные блики и вдохновение</p>
+                    </div>
+
+                    <!-- Рамка с готовым изображением -->
+                    <div id="art-frame" class="max-w-3xl mx-auto bg-gradient-to-b from-ocean-950 to-ocean-900 p-4 sm:p-6 rounded-3xl shadow-2xl border-4 border-ocean-300/40 space-y-5">
+                        <div class="relative rounded-2xl overflow-hidden bg-ocean-950 aspect-video flex items-center justify-center shadow-inner">
+                            <img id="generated-art-img" src="" alt="Сгенерированная иллюстрация дельфина" class="w-full h-full object-cover">
+                            <span id="art-mode-badge" class="absolute top-3 right-3 px-3 py-1 rounded-full bg-ocean-950/80 backdrop-blur-md text-ocean-300 text-xs font-bold border border-ocean-500/30">
+                                ✨ AI Арт-студия
+                            </span>
+                        </div>
+
+                        <div class="text-white space-y-2 px-1">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <span id="art-result-style-tag" class="text-xs font-bold uppercase tracking-wider text-ocean-300">Стиль</span>
+                                <span id="art-result-date" class="text-xs text-ocean-200/60"></span>
+                            </div>
+                            <p id="art-caption-text" class="font-display font-bold text-base sm:text-lg text-sand-50 leading-snug">
+                                Описание картины
+                            </p>
+                        </div>
+
+                        <!-- Действия с картинкой -->
+                        <div class="pt-3 border-t border-ocean-700/50 flex flex-wrap items-center justify-between gap-3">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <button type="button" id="download-art-btn" class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-ocean-500 to-ocean-300 hover:from-ocean-300 hover:to-ocean-500 text-ocean-950 font-display font-extrabold text-sm shadow-md transition-all flex items-center gap-2 cursor-pointer">
+                                    <span>⬇️</span>
+                                    <span>Скачать PNG</span>
+                                </button>
+                                <button type="button" id="generate-caption-btn" class="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-display font-bold text-sm transition-colors flex items-center gap-2 cursor-pointer">
+                                    <span>✍️</span>
+                                    <span>Придумать подпись</span>
+                                </button>
+                                <button type="button" id="share-art-vk-btn" class="px-4 py-2.5 rounded-xl bg-[#0077FF] hover:bg-[#0066DD] text-white font-display font-bold text-sm shadow-md transition-all flex items-center gap-2 cursor-pointer">
+                                    <svg class="w-4 h-4 fill-current shrink-0" viewBox="0 0 24 24"><path d="M13.162 18.994c.609 0 .858-.406.851-.915-.031-1.917.714-2.949 2.059-1.604 1.488 1.488 1.796 2.519 3.603 2.519h3.2c.808 0 1.126-.26 1.126-.668 0-.863-1.421-2.386-2.625-3.504-1.686-1.565-1.765-1.602-.313-3.486 1.801-2.339 4.157-5.336 2.073-5.336h-3.981c-.772 0-.828.435-1.103 1.083-.995 2.347-2.886 5.387-3.604 4.922-.751-.485-.407-2.406-.35-5.261.015-.754.011-1.271-1.141-1.539-.629-.145-1.241-.205-1.809-.205-2.273 0-3.841.953-2.95 1.119 1.571.293 1.42 3.692 1.054 5.16-.638 2.556-3.036-2.024-4.035-4.305-.241-.548-.315-.974-1.175-.974h-3.255c-.492 0-.787.16-.787.516 0 .602 2.96 6.72 5.786 9.77 2.756 2.975 5.48 2.708 7.376 2.708z"/></svg>
+                                    <span>Поделиться в ВК</span>
+                                </button>
+                                <button type="button" id="share-art-story-vk-btn" class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#0077FF] to-sky-400 hover:from-[#0066DD] hover:to-sky-500 text-white font-display font-bold text-sm shadow-md transition-all flex items-center gap-2 cursor-pointer">
+                                    <span>📱</span>
+                                    <span>В Историю ВК</span>
+                                </button>
+                            </div>
+
+                            <button type="button" id="save-art-gallery-btn" class="px-4 py-2.5 rounded-xl bg-ocean-700 hover:bg-ocean-600 text-white font-display font-bold text-sm transition-colors flex items-center gap-2 cursor-pointer">
+                                <span>🖼️</span>
+                                <span>В мою галерею</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Галерея сохранённых картинок пользователя -->
+            <div id="user-gallery-section" class="mt-14 hidden">
+                <div class="flex items-center justify-between mb-6">
+                    <h3 class="font-display font-extrabold text-2xl text-ocean-950 flex items-center gap-2">
+                        <span>🖼️</span>
+                        <span>Ваша галерея картинок (<span id="gallery-count">0</span>)</span>
+                    </h3>
+                </div>
+                <div id="user-gallery-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                    <!-- Сохраненные открытки -->
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- МОДАЛЬНОЕ ОКНО ПОДРОБНОЙ ИНФОРМАЦИИ О ВИДЕ ДЕЛЬФИНА -->
+    <div id="species-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-ocean-950/80 backdrop-blur-sm overflow-y-auto">
+        <div class="bg-white rounded-3xl max-w-2xl w-full shadow-2xl border border-sand-200 overflow-hidden my-8 transform transition-all">
+            <!-- Шапка модалки -->
+            <div id="modal-header-bg" class="bg-gradient-to-r from-ocean-900 to-ocean-700 p-6 sm:p-8 text-white relative">
+                <button type="button" id="close-species-modal" aria-label="Закрыть окно" class="absolute top-5 right-5 w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center text-white transition-colors cursor-pointer">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+                <div class="flex flex-wrap items-center gap-2 mb-2">
+                    <span id="modal-habitat-badge" class="px-3 py-1 rounded-full bg-white/20 text-xs font-bold">Среда</span>
+                    <span id="modal-iucn-badge" class="px-3 py-1 rounded-full bg-ocean-950/50 text-ocean-300 text-xs font-bold">Статус МСОП</span>
+                </div>
+                <h3 id="modal-species-name" class="font-display font-black text-2xl sm:text-3xl">Название вида</h3>
+                <p id="modal-species-latin" class="text-sm italic text-ocean-200 mt-0.5">Latinus name</p>
+            </div>
+
+            <!-- Тело модалки -->
+            <div class="p-6 sm:p-8 space-y-6 max-h-[75vh] overflow-y-auto">
+                <!-- Крупная авторская SVG-иллюстрация вида -->
+                <div id="modal-species-svg" class="w-full h-44 sm:h-52 rounded-2xl bg-gradient-to-b from-ocean-100/70 to-sand-100 border border-ocean-300/30 flex items-center justify-center p-4">
+                    <!-- SVG вставляется динамически -->
+                </div>
+
+                <p id="modal-species-desc" class="text-ocean-950 text-base leading-relaxed">
+                    Описание вида
+                </p>
+
+                <!-- Характеристики сеткой -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-sm">
+                    <div class="bg-sand-50 p-4 rounded-2xl border border-sand-200">
+                        <span class="font-display font-bold text-ocean-950 block mb-1">📏 Длина и вес</span>
+                        <span id="modal-species-size" class="text-ocean-800">Размеры</span>
+                    </div>
+                    <div class="bg-sand-50 p-4 rounded-2xl border border-sand-200">
+                        <span class="font-display font-bold text-ocean-950 block mb-1">🐟 Рацион питания</span>
+                        <span id="modal-species-diet" class="text-ocean-800">Рацион</span>
+                    </div>
+                    <div class="bg-sand-50 p-4 rounded-2xl border border-sand-200 sm:col-span-2">
+                        <span class="font-display font-bold text-ocean-950 block mb-1">🌍 Ареал обитания</span>
+                        <span id="modal-species-habitat" class="text-ocean-800">Ареал</span>
+                    </div>
+                </div>
+
+                <!-- Уникальные факты -->
+                <div class="bg-ocean-100/60 border border-ocean-300/50 rounded-2xl p-5 space-y-2">
+                    <h4 class="font-display font-extrabold text-ocean-950 flex items-center gap-2">
+                        <span>✨</span>
+                        <span>Уникальные особенности и факты</span>
+                    </h4>
+                    <p id="modal-species-facts" class="text-sm text-ocean-900 leading-relaxed">
+                        Факты
+                    </p>
+                </div>
+
+                <!-- Кнопки быстрого перехода к творчеству с этим видом -->
+                <div class="flex flex-col sm:flex-row gap-3 pt-2">
+                    <button type="button" id="modal-write-story-btn" class="flex-1 py-3.5 px-5 rounded-2xl bg-ocean-800 hover:bg-ocean-700 text-white font-display font-bold text-sm transition-colors flex items-center justify-center gap-2 cursor-pointer">
+                        <span>📖 Сочинить рассказ про этот вид</span>
+                    </button>
+                    <button type="button" id="modal-draw-art-btn" class="flex-1 py-3.5 px-5 rounded-2xl bg-gradient-to-r from-ocean-500 to-ocean-300 text-ocean-950 font-display font-extrabold text-sm transition-all flex items-center justify-center gap-2 cursor-pointer">
+                        <span>🎨 Нарисовать этот вид</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Скрытый canvas для процедурного резервного генератора открыток -->
+    <canvas id="fallback-art-canvas" width="1280" height="720" class="hidden"></canvas>
+
+    <!-- РАЗДЕЛ: СОХРАНЕННЫЕ (ИЗБРАННЫЕ) РАССКАЗЫ -->
+    <section id="favorites-section" class="py-20 sm:py-24 bg-sand-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex flex-col sm:flex-row sm:items-end justify-between mb-12 gap-4">
+                <div>
+                    <span class="inline-block px-4 py-1.5 rounded-full bg-ocean-100 text-ocean-800 font-display font-bold text-sm mb-3">
+                        Ваша коллекция
+                    </span>
+                    <h2 class="font-display font-extrabold text-3xl sm:text-4xl text-ocean-950">
+                        Избранные рассказы
+                    </h2>
+                </div>
+                <p class="text-ocean-800/80 text-sm sm:text-base max-w-md">
+                    Сохраняйте понравившиеся истории о дельфинах, чтобы перечитывать их в любое время. Они хранятся прямо в вашем браузере.
+                </p>
+            </div>
+
+            <!-- Контейнер для карточек избранного -->
+            <div id="favorites-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <!-- Заполняется через JS -->
+            </div>
+
+            <!-- Пустое состояние -->
+            <div id="favorites-empty" class="text-center py-16 px-6 rounded-3xl bg-sand-100/70 border-2 border-dashed border-sand-200">
+                <div class="text-5xl mb-4">🐚</div>
+                <h3 class="font-display font-bold text-xl text-ocean-900 mb-2">В вашей коллекции пока пусто</h3>
+                <p class="text-ocean-800/75 max-w-md mx-auto mb-6">
+                    Поднимитесь чуть выше, выберите тему приключения и нажмите «Создать рассказ о дельфине», а затем сохраните понравившуюся историю сердечком!
+                </p>
+                <a href="#story-generator" class="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-ocean-800 hover:bg-ocean-700 text-white font-display font-bold text-sm transition-colors">
+                    <span>Перейти к генератору</span>
+                    <span>↑</span>
+                </a>
+            </div>
+        </div>
+    </section>
+
+    <!-- ПОДВАЛ (FOOTER) -->
+    <footer class="bg-ocean-950 text-ocean-100 py-12 border-t border-ocean-800">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-6">
+            <div class="flex items-center gap-3">
+                <span class="text-2xl">🐬</span>
+                <div>
+                    <div class="font-display font-extrabold text-white text-lg">Удивительный мир дельфинов</div>
+                    <div class="text-xs text-ocean-300/80">Берегите океан и его удивительных обитателей</div>
+                </div>
+            </div>
+            <div class="flex flex-col sm:flex-row items-center gap-4">
+                <button type="button" id="footer-share-vk-btn" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#0077FF] hover:bg-[#0066DD] text-white font-display font-bold text-xs sm:text-sm shadow-md transition-all cursor-pointer">
+                    <svg class="w-4 h-4 fill-current shrink-0" viewBox="0 0 24 24"><path d="M13.162 18.994c.609 0 .858-.406.851-.915-.031-1.917.714-2.949 2.059-1.604 1.488 1.488 1.796 2.519 3.603 2.519h3.2c.808 0 1.126-.26 1.126-.668 0-.863-1.421-2.386-2.625-3.504-1.686-1.565-1.765-1.602-.313-3.486 1.801-2.339 4.157-5.336 2.073-5.336h-3.981c-.772 0-.828.435-1.103 1.083-.995 2.347-2.886 5.387-3.604 4.922-.751-.485-.407-2.406-.35-5.261.015-.754.011-1.271-1.141-1.539-.629-.145-1.241-.205-1.809-.205-2.273 0-3.841.953-2.95 1.119 1.571.293 1.42 3.692 1.054 5.16-.638 2.556-3.036-2.024-4.035-4.305-.241-.548-.315-.974-1.175-.974h-3.255c-.492 0-.787.16-.787.516 0 .602 2.96 6.72 5.786 9.77 2.756 2.975 5.48 2.708 7.376 2.708z"/></svg>
+                    <span>Поделиться сайтом в ВК</span>
+                </button>
+                <div class="text-sm text-ocean-300/70 text-center sm:text-right">
+                    Создано с любовью к природе и морским приключениям 🌊
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <!-- JAVASCRIPT ЛОГИКА -->
+    <script>
+        // ==========================================
+        // 0. ИНТЕГРАЦИЯ VK BRIDGE (VK MINI APPS & SHARE)
+        // ==========================================
+        let isVkEmbedded = false;
+        let vkUserInfo = null;
+
+        function initVkBridgeIntegration() {
+            if (!window.vkBridge) return;
+
+            try {
+                window.vkBridge.send('VKWebAppInit').catch(() => {});
+                isVkEmbedded = typeof window.vkBridge.isEmbedded === 'function' && window.vkBridge.isEmbedded();
+
+                if (isVkEmbedded) {
+                    document.body.classList.add('vk-embedded-mode');
+                    const vkBadge = document.getElementById('vk-status-badge');
+                    if (vkBadge) {
+                        vkBadge.classList.remove('hidden');
+                        vkBadge.classList.add('inline-flex');
+                    }
+
+                    // Мягко запрашиваем имя пользователя для автоподстановки в генератор рассказов
+                    window.vkBridge.send('VKWebAppGetUserInfo')
+                        .then(user => {
+                            if (user && user.first_name) {
+                                vkUserInfo = user;
+                                const nameInput = document.getElementById('dolphin-name-input');
+                                if (nameInput && !nameInput.value.trim()) {
+                                    nameInput.value = user.first_name;
+                                }
+                            }
+                        })
+                        .catch(() => {
+                            // Пользователь мог закрыть окно разрешений — продолжаем работу без ошибок
+                        });
+                }
+            } catch (e) {
+                // Игнорируем в обычной браузерной среде
+            }
+        }
+
+        // Универсальная функция публикации на стену ВКонтакте
+        function shareWallPostToVK({ title, text, hashtags = '#дельфины #мирдельфинов' }) {
+            const appUrl = window.location.href;
+            const trimmedText = text.length > 420 ? `${text.slice(0, 417)}...` : text;
+            const fullMessage = `${title}\n\n${trimmedText}\n\n${hashtags}\n🐬 Удивительный мир дельфинов`;
+
+            if (isVkEmbedded && window.vkBridge) {
+                window.vkBridge.send('VKWebAppShowWallPostBox', {
+                    message: fullMessage,
+                    attachments: appUrl
+                })
+                .then(() => {
+                    showToast('Запись успешно опубликована на вашей стене ВКонтакте! 💙');
+                })
+                .catch(() => {
+                    showToast('Окно публикации ВКонтакте закрыто', 'warning');
+                });
+            } else {
+                const shareUrl = `https://vk.com/share.php?url=${encodeURIComponent(appUrl)}&title=${encodeURIComponent(title)}&comment=${encodeURIComponent(fullMessage)}`;
+                window.open(shareUrl, '_blank', 'width=650,height=520,noopener,noreferrer');
+                showToast('Открыто окно публикации во ВКонтакте 💙');
+            }
+        }
+
+        // Публикация сгенерированной картинки в Историю ВКонтакте
+        function shareImageToVkStory(imageDataUrl, captionText) {
+            if (!imageDataUrl) return;
+
+            if (isVkEmbedded && window.vkBridge) {
+                window.vkBridge.send('VKWebAppShowStoryBox', {
+                    background_type: 'image',
+                    blob: imageDataUrl,
+                    attachment: {
+                        text: 'open',
+                        type: 'url',
+                        url: window.location.href
+                    }
+                })
+                .then(() => {
+                    showToast('История ВКонтакте готова к публикации! 📱');
+                })
+                .catch(() => {
+                    showToast('Публикация в Историю ВК отменена', 'warning');
+                });
+            } else {
+                // В обычном браузере скачиваем PNG-открытку и предлагаем загрузить её в Историю ВК
+                const link = document.createElement('a');
+                link.href = imageDataUrl;
+                link.download = `dolphin-vk-story-${Date.now()}.png`;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+
+                showToast('Картинка скачана в PNG! Откройте ВКонтакте, чтобы добавить её в Историю 📱');
+                setTimeout(() => {
+                    window.open('https://vk.com/feed', '_blank', 'noopener,noreferrer');
+                }, 900);
+            }
+        }
+
+        // ==========================================
+        // 1. ПОЛНАЯ БАЗА ИЗ 15 ВИДОВ ДЕЛЬФИНОВ + ИНДИВИДУАЛЬНЫЕ SVG
+// ... existing code ... -->
+        // ==========================================
+        // 4. ИНИЦИАЛИЗАЦИЯ ПРИ ЗАГРУЗКЕ СТРАНИЦЫ
+        // ==========================================
+        document.addEventListener('DOMContentLoaded', () => {
+            initVkBridgeIntegration();
+            createBubbles();
+            populateStorySpeciesSelect();
+            renderSpeciesCards();
+            loadFavorites();
+            loadUserGallery();
+            setupEventListeners();
+        });
+
+        // Генерация фоновых пузырьков в Hero-секции
+        function createBubbles() {
+            const container = document.getElementById('bubbles-bg');
+            if (!container) return;
+
+            const bubbleCount = 24;
+            for (let i = 0; i < bubbleCount; i++) {
+                const bubble = document.createElement('div');
+                bubble.className = 'bubble';
+                const size = Math.random() * 28 + 8;
+                bubble.style.width = `${size}px`;
+                bubble.style.height = `${size}px`;
+                bubble.style.left = `${Math.random() * 100}%`;
+                bubble.style.setProperty('--duration', `${Math.random() * 12 + 10}s`);
+                bubble.style.setProperty('--sway', `${(Math.random() - 0.5) * 60}px`);
+                bubble.style.animationDelay = `${Math.random() * 10}s`;
+                container.appendChild(bubble);
+            }
+        }
+
+        // Отрисовка интерактивных карточек видов дельфинов с фильтрацией и поиском
+// ... existing code ... -->
+            // Сохранение в избранное
+            document.getElementById('save-favorite-btn').addEventListener('click', toggleFavoriteCurrentStory);
+
+            // Кнопка Поделиться рассказом в ВК
+            document.getElementById('share-story-vk-btn').addEventListener('click', () => {
+                if (!currentStory) return;
+                shareWallPostToVK({
+                    title: `🐬 ${currentStory.title} (${currentStory.speciesName || 'Дельфин'})`,
+                    text: currentStory.paragraphs.join('\n\n'),
+                    hashtags: '#дельфины #мирдельфинов #сказкиодельфинах'
+                });
+            });
+
+            // Кнопки Поделиться сайтом в ВК (в шапке и в подвале)
+            const shareSiteHandler = () => {
+                shareWallPostToVK({
+                    title: '🐬 Удивительный мир дельфинов — энциклопедия, сказки и арт-студия',
+                    text: 'Изучайте все 15 видов дельфинов, сочиняйте добрые истории и создавайте красивые картинки с дельфинами прямо в приложении!',
+                    hashtags: '#дельфины #мирдельфинов #океан'
+                });
+            };
+            document.getElementById('header-share-vk-btn').addEventListener('click', shareSiteHandler);
+            document.getElementById('footer-share-vk-btn').addEventListener('click', shareSiteHandler);
+
+            // Новая кнопка: Нарисовать иллюстрацию к этому рассказу
+// ... existing code ... -->
+            // АРТ-СТУДИЯ: Сохранение в галерею пользователя
+            document.getElementById('save-art-gallery-btn').addEventListener('click', saveCurrentArtToGallery);
+
+            // АРТ-СТУДИЯ: Поделиться картинкой на стене ВК
+            document.getElementById('share-art-vk-btn').addEventListener('click', () => {
+                if (!currentArtData) return;
+                shareWallPostToVK({
+                    title: `🎨 Моя картина с дельфинами (${currentArtData.style})`,
+                    text: currentArtData.caption,
+                    hashtags: '#дельфины #мирдельфинов #артдельфины'
+                });
+            });
+
+            // АРТ-СТУДИЯ: Поделиться картинкой в Историю ВК
+            document.getElementById('share-art-story-vk-btn').addEventListener('click', () => {
+                if (!currentArtData) return;
+                shareImageToVkStory(currentArtData.imageUrl, currentArtData.caption);
+            });
+        }
+
+        // ==========================================
+        // 6. ГЕНЕРАЦИЯ РАССКАЗА ЧЕРЕЗ GEMINI API + FALLBACK
+// ... existing code ... -->
+                    <div class="px-5 pb-5 pt-2 flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-1.5">
+                            <button type="button" onclick="downloadGalleryItem('${item.id}')" class="px-3 py-2 rounded-xl bg-ocean-800 hover:bg-ocean-700 text-white font-display font-bold text-xs transition-colors flex items-center gap-1 cursor-pointer">
+                                <span>⬇️ PNG</span>
+                            </button>
+                            <button type="button" onclick="shareGalleryItemVk('${item.id}')" class="px-3 py-2 rounded-xl bg-[#0077FF] hover:bg-[#0066DD] text-white font-display font-bold text-xs transition-colors flex items-center gap-1 cursor-pointer">
+                                <span>Поделиться в ВК</span>
+                            </button>
+                        </div>
+                        <button type="button" onclick="removeGalleryItem('${item.id}')" class="p-2 rounded-xl text-ocean-400 hover:text-rose-500 hover:bg-rose-50 transition-colors cursor-pointer" title="Удалить">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        window.shareGalleryItemVk = function(id) {
+            const item = userGallery.find(g => g.id === id);
+            if (!item) return;
+            shareWallPostToVK({
+                title: `🎨 Иллюстрация из галереи дельфинов (${item.style})`,
+                text: item.caption,
+                hashtags: '#дельфины #мирдельфинов #артдельфины'
+            });
+        };
+
+        window.downloadGalleryItem = function(id) {
+// ... existing code ... -->
+                    <div class="mt-5 pt-4 border-t border-sand-200 flex flex-wrap items-center justify-between gap-2">
+                        <span class="text-xs font-medium text-ocean-700">${escapeHtml(story.mood)}</span>
+                        <div class="flex items-center gap-1.5">
+                            <button type="button" onclick="shareFavoriteByIdVk('${story.id}')" 
+                                    class="px-3 py-1.5 rounded-xl bg-[#0077FF] hover:bg-[#0066DD] text-white font-display font-bold text-xs transition-colors flex items-center gap-1 cursor-pointer">
+                                <span>Поделиться в ВК</span>
+                            </button>
+                            <button type="button" onclick="copyFavoriteById('${story.id}')" 
+                                    class="px-3 py-1.5 rounded-xl bg-sand-100 hover:bg-ocean-100 text-ocean-900 font-display font-bold text-xs transition-colors flex items-center gap-1 cursor-pointer">
+                                <span>📋</span>
+                                <span>Копировать</span>
+                            </button>
+                        </div>
+                    </div>
+                </article>
+            `).join('');
+        }
+
+        window.shareFavoriteByIdVk = function(id) {
+            const story = favorites.find(f => f.id === id);
+            if (!story) return;
+            shareWallPostToVK({
+                title: `🐬 ${story.title} (${story.speciesName || 'Дельфин'})`,
+                text: story.paragraphs.join('\n\n'),
+                hashtags: '#дельфины #мирдельфинов #сказкиодельфинах'
+            });
+        };
+
+        window.removeFavoriteById = function(id) {
+// ... existing code ... -->
